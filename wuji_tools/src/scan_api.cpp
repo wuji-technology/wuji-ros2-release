@@ -23,7 +23,8 @@
 namespace wuji_tools {
 
 ScanApi production_scan_api() noexcept {
-  return ScanApi{&wuji_init, &wuji_shutdown, &wuji_scan, &wuji_discovered_free, &wuji_last_error};
+  return ScanApi{&wuji_init, &wuji_shutdown, &wuji_scan_devices, &wuji_discovered_device_free,
+                 &wuji_last_error};
 }
 
 }  // namespace wuji_tools

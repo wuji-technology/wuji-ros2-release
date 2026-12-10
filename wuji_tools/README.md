@@ -19,7 +19,7 @@ hand_side: left
 endpoint: <sdk-address>
 ```
 
-For Wuji Hand 2 and Wuji Glove scan results, `wuji_list` reads serial number index 3. `J` means left, and `K` means right. Short serial numbers, other markers, and unsupported device types remain `unknown`. The scanner doesn't connect to a device or normalize the SDK address.
+`hand_side` is the side in the SDK scan result. It is `left`, `right`, or `unknown`. The SDK uses the side the device reports. When the device reports none, the SDK derives the side from the serial number. When neither gives a side for a Wuji Glove, `wuji_list` also writes a line to standard error that asks you to upgrade the device firmware. The scanner doesn't connect to a device or normalize the SDK address.
 
 Run `wuji_list --help` for usage. Unsupported arguments and SDK scan failures return a nonzero status and write an error to standard error.
 
