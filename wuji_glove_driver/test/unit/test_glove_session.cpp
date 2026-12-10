@@ -197,10 +197,12 @@ sdk::GloveConnectConfig serial_config(std::string serial = "WGLJ000000000001") {
   return config;
 }
 
-FakeGloveSdk::Discovery glove(std::string serial, std::string address) {
+FakeGloveSdk::Discovery glove(std::string serial, std::string address,
+                              std::uint8_t handedness = WUJI_HANDEDNESS_UNKNOWN) {
   FakeGloveSdk::Discovery result;
   result.serial_number = std::move(serial);
   result.address = std::move(address);
+  result.handedness = handedness;
   return result;
 }
 
@@ -244,10 +246,12 @@ TEST(GloveSession, SerialSelectionAlsoValidatesExplicitHandSide) {
   EXPECT_EQ(session.hand_side(), "left");
 }
 
-TEST(GloveSession, HandSideBranchFiltersSerialAndVerifiesConnectedSide) {
+TEST(GloveSession, HandSideBranchFiltersScannedSideAndVerifiesConnectedSide) {
   FakeGloveSdk fake;
+  // The serial markers disagree with the scanned sides on purpose.
   fake.set_scan_results_sequence(
-      {{glove("WGLJ000000000001", "udp://left"), glove("WGLK000000000002", "udp://right")}});
+      {{glove("WGLK000000000001", "udp://left", WUJI_HANDEDNESS_LEFT),
+        glove("WGLJ000000000002", "udp://right", WUJI_HANDEDNESS_RIGHT)}});
   fake.set_hand_side("right");
   sdk::GloveSession session(fake.api());
   sdk::GloveConnectConfig config;
@@ -256,8 +260,7 @@ TEST(GloveSession, HandSideBranchFiltersSerialAndVerifiesConnectedSide) {
 
   ASSERT_TRUE(session.connect(config));
 
-  expect_target(fake, WUJI_CONNECT_TARGET_KIND_SN, "WGLK000000000002");
-  EXPECT_EQ(session.serial_number(), "WGLK000000000002");
+  expect_target(fake, WUJI_CONNECT_TARGET_KIND_SN, "WGLJ000000000002");
 }
 
 TEST(GloveSession, NoSelectorConnectsTheOnlyGloveAndIgnoresOtherDeviceTypes) {
@@ -316,9 +319,9 @@ TEST(GloveSession, DeduplicatesEmptySerialByFallbackIdentityAndUsesAddress) {
   expect_target(fake, WUJI_CONNECT_TARGET_KIND_ADDR, "udp://glove");
 }
 
-TEST(GloveSession, UnknownSerialHandCodeDoesNotMatchExplicitSide) {
+TEST(GloveSession, UnknownScannedSideIsNamedWhenSelectionTimesOut) {
   FakeGloveSdk fake;
-  fake.set_scan_results_sequence({{glove("WGLX000000000001", "udp://unknown")}});
+  fake.set_scan_results_sequence({{glove("WGL0000000000001", "udp://unknown")}});
   ManualClock clock;
   sdk::GloveSession session(fake.api(), clock.hooks());
   sdk::GloveConnectConfig config;
@@ -328,13 +331,35 @@ TEST(GloveSession, UnknownSerialHandCodeDoesNotMatchExplicitSide) {
   const auto status = session.connect(config);
 
   EXPECT_FALSE(status);
+  EXPECT_NE(status.message.find("connect_timeout expired"), std::string::npos);
+  EXPECT_NE(status.message.find("WGL0000000000001"), std::string::npos);
+  EXPECT_NE(status.message.find("upgrade its firmware"), std::string::npos);
+  EXPECT_GT(fake.count("scan"), 1U);
   EXPECT_EQ(fake.count("connect"), 0U);
+}
+
+TEST(GloveSession, UnknownScannedSideDoesNotStopALaterMatch) {
+  FakeGloveSdk fake;
+  fake.set_scan_results_sequence({{glove("WGL0000000000001", "udp://unknown")},
+                                  {glove("WGL0000000000001", "udp://unknown"),
+                                   glove("WGLJ000000000002", "udp://left", WUJI_HANDEDNESS_LEFT)}});
+  fake.set_hand_side("left");
+  ManualClock clock;
+  sdk::GloveSession session(fake.api(), clock.hooks());
+  sdk::GloveConnectConfig config;
+  config.hand_side = "left";
+  config.connect_timeout = 1.0;
+
+  const auto status = session.connect(config);
+
+  ASSERT_TRUE(status) << status.message;
+  expect_target(fake, WUJI_CONNECT_TARGET_KIND_SN, "WGLJ000000000002");
 }
 
 TEST(GloveSession, ExplicitSideRejectsMultipleMatchingGloves) {
   FakeGloveSdk fake;
-  fake.set_scan_results_sequence(
-      {{glove("WGLJ000000000001", "udp://one"), glove("WGLJ000000000002", "udp://two")}});
+  fake.set_scan_results_sequence({{glove("WGLJ000000000001", "udp://one", WUJI_HANDEDNESS_LEFT),
+                                   glove("WGLJ000000000002", "udp://two", WUJI_HANDEDNESS_LEFT)}});
   sdk::GloveSession session(fake.api());
   sdk::GloveConnectConfig config;
   config.hand_side = "left";

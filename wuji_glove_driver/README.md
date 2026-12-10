@@ -29,6 +29,8 @@ The node applies selectors in this priority order:
 3. `hand_side`
 4. Unique Wuji Glove discovery
 
+With only `hand_side` set, the node scans until one Wuji Glove has that side in the SDK scan result. The SDK uses the side the glove reports. When the glove reports none, the SDK derives the side from the serial number. A glove whose side is still unknown is never selected by `hand_side`.
+
 An endpoint selects the connection directly. Any supplied serial number or hand side then validates the connected device. When both serial number and hand side are set, the serial number selects the device and the hand side validates it.
 
 With no selector, the node connects only after discovery finds one unique Wuji Glove. It keeps waiting when none are found and fails when multiple candidates are found. Set `serial_number` to disambiguate multiple devices. Selection, connection, identity reads, and retries share the `connect_timeout` deadline.
@@ -41,7 +43,7 @@ The node reads these 13 parameters only during startup. `joint_angles` is always
 |-----------|------|---------|-------------|
 | `endpoint` | string | `""` | Wuji SDK address used for direct connection |
 | `serial_number` | string | `""` | Selects a device by serial number |
-| `hand_side` | string | `""` | Selects `left` or `right`. Empty doesn't filter by side |
+| `hand_side` | string | `""` | Selects `left` or `right` by the side in the SDK scan result. Empty doesn't filter by side |
 | `connect_timeout` | double | `10.0` | Overall timeout in seconds. Set to `0.0` to wait until ROS shutdown |
 | `publish_emf_poses` | bool | `true` | Starts the EMF pose stream |
 | `publish_tip_poses` | bool | `true` | Starts the fingertip pose stream |
@@ -112,6 +114,7 @@ You can set `WUJI_GLOVE_HARDWARE_ENDPOINT` or `WUJI_GLOVE_HARDWARE_HAND_SIDE` in
 ## Troubleshooting
 
 - If selection times out, run `ros2 run wuji_tools wuji_list` and set `serial_number`, `endpoint`, or `hand_side`.
+- If the timeout error names a glove with an unknown hand side, upgrade that glove's firmware or set `serial_number`.
 - If multiple devices match, set an explicit `serial_number`.
 - If the node exits during operation, inspect the process log for the first `joint_angles` fault.
 - If an optional topic stops, inspect the process log for that stream's terminal event.
