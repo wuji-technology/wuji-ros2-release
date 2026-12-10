@@ -2,7 +2,7 @@
 <?xml-model href="http://download.ros.org/schema/package_format3.xsd" schematypens="http://www.w3.org/2001/XMLSchema"?>
 <package format="3">
   <name>wuji_sdk_vendor</name>
-  <version>2026.10.26</version>
+  <version>2026.12.7</version>
   <description>Vendor package for the Wuji SDK C library.</description>
   <maintainer email="support@wuji.tech">Wuji Technology</maintainer>
   <license>MIT</license>
