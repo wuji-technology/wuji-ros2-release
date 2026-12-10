@@ -255,7 +255,8 @@ WujiConnectOptions FakeGloveSdk::connect_options_default() {
   return options;
 }
 
-WujiStatus FakeGloveSdk::scan(WujiDiscovered** output, std::size_t* output_size) {
+WujiStatus FakeGloveSdk::scan(const std::uint8_t*, WujiDiscoveredDevice** output,
+                              std::size_t* output_size) {
   record("scan");
   if (output == nullptr || output_size == nullptr) {
     return WUJI_STATUS_ERR_INVALID_ARG;
@@ -275,7 +276,7 @@ WujiStatus FakeGloveSdk::scan(WujiDiscovered** output, std::size_t* output_size)
   if (discoveries.empty()) {
     return WUJI_STATUS_OK;
   }
-  auto* result = new WujiDiscovered[discoveries.size()]{};
+  auto* result = new WujiDiscoveredDevice[discoveries.size()]{};
   for (std::size_t item = 0; item < discoveries.size(); ++item) {
     const auto& source = discoveries[item];
     std::snprintf(result[item].serial_number, sizeof(result[item].serial_number), "%s",
@@ -283,6 +284,7 @@ WujiStatus FakeGloveSdk::scan(WujiDiscovered** output, std::size_t* output_size)
     std::snprintf(result[item].model, sizeof(result[item].model), "%s", source.model.c_str());
     result[item].device_id = source.device_id;
     result[item].transport = source.transport;
+    result[item].handedness = source.handedness;
     std::snprintf(result[item].address, sizeof(result[item].address), "%s", source.address.c_str());
   }
   *output = result;
@@ -290,7 +292,7 @@ WujiStatus FakeGloveSdk::scan(WujiDiscovered** output, std::size_t* output_size)
   return WUJI_STATUS_OK;
 }
 
-void FakeGloveSdk::discovered_free(WujiDiscovered* discovered, std::size_t) {
+void FakeGloveSdk::discovered_free(WujiDiscoveredDevice* discovered, std::size_t) {
   record("discovered_free");
   delete[] discovered;
 }
