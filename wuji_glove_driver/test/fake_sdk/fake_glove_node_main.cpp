@@ -114,10 +114,11 @@ bool read_selector_expectation(SelectorExpectation& output) {
 void configure_discoveries(FakeGloveSdk& fake, const SelectorExpectation& expectation) {
   std::vector<FakeGloveSdk::Discovery> discoveries{
       {"WGLJ000000000001", "WujiGlove", WUJI_DEVICE_TYPE_WUJI_GLOVE, WUJI_TRANSPORT_TYPE_UDP,
-       "udp://127.0.0.1:41000"}};
+       "udp://127.0.0.1:41000", WUJI_HANDEDNESS_LEFT}};
   if (expectation.kind != "unique_discovery") {
     discoveries.push_back({"WGLK000000000002", "WujiGlove", WUJI_DEVICE_TYPE_WUJI_GLOVE,
-                           WUJI_TRANSPORT_TYPE_UDP, "udp://127.0.0.1:41001"});
+                           WUJI_TRANSPORT_TYPE_UDP, "udp://127.0.0.1:41001",
+                           WUJI_HANDEDNESS_RIGHT});
   }
   fake.set_scan_results_sequence({std::move(discoveries)});
 }

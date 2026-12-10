@@ -821,7 +821,8 @@ WujiConnectOptions FakeHand2Sdk::connect_options_default() {
   return current().default_connect_options_;
 }
 
-WujiStatus FakeHand2Sdk::scan(WujiDiscovered** output, std::size_t* output_size) {
+WujiStatus FakeHand2Sdk::scan(const std::uint8_t*, WujiDiscoveredDevice** output,
+                              std::size_t* output_size) {
   record("scan");
   if (output == nullptr || output_size == nullptr) {
     thread_error_ = "scan output is null";
@@ -847,7 +848,7 @@ WujiStatus FakeHand2Sdk::scan(WujiDiscovered** output, std::size_t* output_size)
   if (discoveries.empty()) {
     return WUJI_STATUS_OK;
   }
-  auto* result = new WujiDiscovered[discoveries.size()]{};
+  auto* result = new WujiDiscoveredDevice[discoveries.size()]{};
   for (std::size_t index = 0; index < discoveries.size(); ++index) {
     const auto& source = discoveries[index];
     std::snprintf(result[index].serial_number, sizeof(result[index].serial_number), "%s",
@@ -863,7 +864,7 @@ WujiStatus FakeHand2Sdk::scan(WujiDiscovered** output, std::size_t* output_size)
   return WUJI_STATUS_OK;
 }
 
-void FakeHand2Sdk::discovered_free(WujiDiscovered* discovered, std::size_t) {
+void FakeHand2Sdk::discovered_free(WujiDiscoveredDevice* discovered, std::size_t) {
   record("discovered_free");
   delete[] discovered;
 }
