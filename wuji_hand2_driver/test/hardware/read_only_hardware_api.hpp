@@ -48,8 +48,8 @@ struct ReadOnlyHardwareApi {
   decltype(&wuji_shutdown) shutdown{nullptr};
   decltype(&wuji_last_error) last_error{nullptr};
   decltype(&wuji_connect_options_default) connect_options_default{nullptr};
-  decltype(&wuji_scan) scan{nullptr};
-  decltype(&wuji_discovered_free) discovered_free{nullptr};
+  decltype(&wuji_scan_devices) scan{nullptr};
+  decltype(&wuji_discovered_device_free) discovered_free{nullptr};
   decltype(&wuji_connect) connect{nullptr};
   decltype(&wuji_dev_disconnect) disconnect{nullptr};
   decltype(&wuji_dev_release) release{nullptr};
