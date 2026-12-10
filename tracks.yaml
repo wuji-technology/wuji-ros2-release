@@ -17,8 +17,8 @@ tracks:
     - git-bloom-generate -y rosdynrpm --prefix release/:{ros_distro} :{ros_distro}
       -i :{release_inc} --require-os fedora rhel
     devel_branch: main
-    last_release: v2026.10.26
-    last_version: 2026.10.26
+    last_release: v2026.12.7
+    last_version: 2026.12.7
     name: wuji_ros2
     patches: null
     release_inc: '1'
