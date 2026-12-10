@@ -32,8 +32,8 @@ namespace wuji_tools {
 struct ScanApi {
   decltype(&wuji_init) init;
   decltype(&wuji_shutdown) shutdown;
-  decltype(&wuji_scan) scan;
-  decltype(&wuji_discovered_free) discovered_free;
+  decltype(&wuji_scan_devices) scan;
+  decltype(&wuji_discovered_device_free) discovered_free;
   decltype(&wuji_last_error) last_error;
 };
 
