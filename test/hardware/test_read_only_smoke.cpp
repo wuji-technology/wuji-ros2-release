@@ -88,13 +88,13 @@ class DiscoveryGuard {
     api_.discovered_free(devices_, count_);
   }
 
-  WujiDiscovered** output() noexcept {
+  WujiDiscoveredDevice** output() noexcept {
     return &devices_;
   }
   std::size_t* count_output() noexcept {
     return &count_;
   }
-  const WujiDiscovered* devices() const noexcept {
+  const WujiDiscoveredDevice* devices() const noexcept {
     return devices_;
   }
   std::size_t count() const noexcept {
@@ -103,7 +103,7 @@ class DiscoveryGuard {
 
  private:
   ReadOnlyHardwareApi& api_;
-  WujiDiscovered* devices_{nullptr};
+  WujiDiscoveredDevice* devices_{nullptr};
   std::size_t count_{0};
 };
 
@@ -187,13 +187,13 @@ HardwareStatus scan_for_selected_device(ReadOnlyHardwareApi& api,
   runtime.activate();
 
   DiscoveryGuard discovery(api);
-  const auto scan_result = api.scan(discovery.output(), discovery.count_output());
-  status = read_only_sdk_status(api, "wuji_scan", scan_result);
+  const auto scan_result = api.scan(nullptr, discovery.output(), discovery.count_output());
+  status = read_only_sdk_status(api, "wuji_scan_devices", scan_result);
   if (!status) {
     return status;
   }
   if (discovery.count() != 0 && discovery.devices() == nullptr) {
-    return HardwareStatus::failure("wuji_scan returned a count without a device array");
+    return HardwareStatus::failure("wuji_scan_devices returned a count without a device array");
   }
 
   std::cout << "scan: discovered " << discovery.count() << " device(s)" << std::endl;

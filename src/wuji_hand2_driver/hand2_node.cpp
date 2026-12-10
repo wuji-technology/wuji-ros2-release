@@ -170,7 +170,8 @@ class ScanRuntimeGuard {
 
 class DiscoveredGuard {
  public:
-  DiscoveredGuard(sdk::Hand2SdkApi& sdk, WujiDiscovered* discovered, std::size_t count) noexcept
+  DiscoveredGuard(sdk::Hand2SdkApi& sdk, WujiDiscoveredDevice* discovered,
+                  std::size_t count) noexcept
       : sdk_(sdk), discovered_(discovered), count_(count) {}
 
   ~DiscoveredGuard() noexcept {
@@ -184,7 +185,7 @@ class DiscoveredGuard {
 
  private:
   sdk::Hand2SdkApi& sdk_;
-  WujiDiscovered* discovered_;
+  WujiDiscoveredDevice* discovered_;
   std::size_t count_;
 };
 
@@ -457,16 +458,16 @@ sdk::Status Hand2Node::Impl::scan_once(std::vector<Discovery>& output) {
   }
   runtime.activate();
 
-  WujiDiscovered* discovered = nullptr;
+  WujiDiscoveredDevice* discovered = nullptr;
   std::size_t count = 0;
-  const auto scanned = sdk_.scan(&discovered, &count);
+  const auto scanned = sdk_.scan(nullptr, &discovered, &count);
   DiscoveredGuard discovered_guard(sdk_, discovered, count);
-  status = sdk::sdk_status(sdk_, "wuji_scan", scanned);
+  status = sdk::sdk_status(sdk_, "wuji_scan_devices", scanned);
   if (!status) {
     return status;
   }
   if (count != 0U && discovered == nullptr) {
-    return sdk::Status::failure("wuji_scan returned a null array with nonzero size");
+    return sdk::Status::failure("wuji_scan_devices returned a null array with nonzero size");
   }
 
   std::vector<Discovery> hand2;

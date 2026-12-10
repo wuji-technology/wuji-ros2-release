@@ -60,8 +60,8 @@ TEST(Hand2SdkApi, ProductionTablePointsDirectlyAtSdkFunctions) {
   EXPECT_EQ(api.shutdown, &wuji_shutdown);
   EXPECT_EQ(api.last_error, &wuji_last_error);
   EXPECT_EQ(api.connect_options_default, &wuji_connect_options_default);
-  EXPECT_EQ(api.scan, &wuji_scan);
-  EXPECT_EQ(api.discovered_free, &wuji_discovered_free);
+  EXPECT_EQ(api.scan, &wuji_scan_devices);
+  EXPECT_EQ(api.discovered_free, &wuji_discovered_device_free);
   EXPECT_EQ(api.connect, &wuji_connect);
   EXPECT_EQ(api.disconnect, &wuji_dev_disconnect);
   EXPECT_EQ(api.release, &wuji_dev_release);
