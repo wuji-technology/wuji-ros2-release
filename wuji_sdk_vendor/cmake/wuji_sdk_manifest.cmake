@@ -18,12 +18,12 @@
 # OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 # THE SOFTWARE.
 
-set(WUJI_SDK_VERSION "2026.10.12")
+set(WUJI_SDK_VERSION "2026.11.23")
 set(WUJI_SDK_X86_64_ASSET
-  "wuji-sdk-c-2026.10.12-x86_64-linux-gnu.tar.gz")
+  "wuji-sdk-c-2026.11.23-x86_64-linux-gnu.tar.gz")
 set(WUJI_SDK_X86_64_SHA256
-  "514c90d34f18913dc051cddfb520f486df75ccbd7bfe7391deef314cfd7838fc")
+  "0b408d5286cc1b000ecefa50a8f33b73414ce1c01710f6d0c44da4416acc9163")
 set(WUJI_SDK_AARCH64_ASSET
-  "wuji-sdk-c-2026.10.12-aarch64-linux-gnu.tar.gz")
+  "wuji-sdk-c-2026.11.23-aarch64-linux-gnu.tar.gz")
 set(WUJI_SDK_AARCH64_SHA256
-  "a0295b5766f2c5483cb6ec30ee8ade6045f6a58d419a317b4108361face46b56")
+  "8f6992e64b5df8b39e66bd723b2686cf309b05b6be21de1dc2dc03447a6a19ce")
