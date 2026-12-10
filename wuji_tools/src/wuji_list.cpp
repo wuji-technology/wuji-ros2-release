@@ -19,6 +19,7 @@
 // THE SOFTWARE.
 
 #include <algorithm>
+#include <cstdint>
 #include <cstdlib>
 #include <cstring>
 #include <exception>
@@ -38,7 +39,7 @@ constexpr std::size_t k_max_error_length = 4096;
 
 class DiscoveredResults {
  public:
-  DiscoveredResults(const ScanApi& api, WujiDiscovered* devices, std::size_t count) noexcept
+  DiscoveredResults(const ScanApi& api, WujiDiscoveredDevice* devices, std::size_t count) noexcept
       : api_(api), devices_(devices), count_(count) {}
 
   ~DiscoveredResults() noexcept {
@@ -55,7 +56,7 @@ class DiscoveredResults {
 
  private:
   const ScanApi& api_;
-  WujiDiscovered* devices_;
+  WujiDiscoveredDevice* devices_;
   std::size_t count_;
 };
 
@@ -125,14 +126,10 @@ const char* device_type_name(WujiDeviceType device_type) noexcept {
   }
 }
 
-const char* hand_side_name(WujiDeviceType device_type, const std::string& serial_number) noexcept {
-  if (device_type != WUJI_DEVICE_TYPE_WUJI_HAND_2 && device_type != WUJI_DEVICE_TYPE_WUJI_GLOVE) {
-    return "unknown";
-  }
-  if (serial_number.size() <= 3U) {
-    return "unknown";
-  }
-  return serial_number[3] == 'J' ? "left" : serial_number[3] == 'K' ? "right" : "unknown";
+const char* hand_side_name(std::uint8_t handedness) noexcept {
+  return handedness == WUJI_HANDEDNESS_LEFT    ? "left"
+         : handedness == WUJI_HANDEDNESS_RIGHT ? "right"
+                                               : "unknown";
 }
 
 bool contains_control_character(const std::string& value) noexcept {
@@ -169,9 +166,9 @@ int run_wuji_list(const std::vector<std::string_view>& args, const ScanApi& api,
       return EXIT_FAILURE;
     }
 
-    WujiDiscovered* devices = nullptr;
+    WujiDiscoveredDevice* devices = nullptr;
     std::size_t count = 0;
-    const WujiStatus status = api.scan(&devices, &count);
+    const WujiStatus status = api.scan(nullptr, &devices, &count);
     DiscoveredResults results(api, devices, count);
     if (status != WUJI_STATUS_OK) {
       print_error(errors, "scan failed: " + copy_last_error(api));
@@ -185,7 +182,7 @@ int run_wuji_list(const std::vector<std::string_view>& args, const ScanApi& api,
     std::vector<ListedDevice> listed_devices;
     listed_devices.reserve(count);
     for (std::size_t index = 0; index < count; ++index) {
-      const WujiDiscovered& device = devices[index];
+      const WujiDiscoveredDevice& device = devices[index];
       const auto model = fixed_string(device.model);
       const auto serial_number = fixed_string(device.serial_number);
       const auto address = fixed_string(device.address);
@@ -198,7 +195,11 @@ int run_wuji_list(const std::vector<std::string_view>& args, const ScanApi& api,
         print_error(errors, "scan returned a field with a control character");
         return EXIT_FAILURE;
       }
-      const std::string side = hand_side_name(device.device_id, *serial_number);
+      const std::string side = hand_side_name(device.handedness);
+      // Only Wuji Glove firmware detects its side in hardware, so only there can an upgrade help.
+      if (side == "unknown" && device.device_id == WUJI_DEVICE_TYPE_WUJI_GLOVE) {
+        print_error(errors, *serial_number + " did not report its hand side; upgrade its firmware");
+      }
       listed_devices.push_back(
           ListedDevice{model->empty() ? device_type_name(device.device_id) : std::move(*model),
                        std::move(*serial_number), side, std::move(*address)});

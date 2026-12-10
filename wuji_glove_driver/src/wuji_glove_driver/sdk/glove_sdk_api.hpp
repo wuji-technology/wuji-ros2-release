@@ -30,8 +30,8 @@ struct GloveSdkApi {
   decltype(&wuji_shutdown) shutdown;
   decltype(&wuji_last_error) last_error;
   decltype(&wuji_connect_options_default) connect_options_default;
-  decltype(&wuji_scan) scan;
-  decltype(&wuji_discovered_free) discovered_free;
+  decltype(&wuji_scan_devices) scan;
+  decltype(&wuji_discovered_device_free) discovered_free;
   decltype(&wuji_connect) connect;
   decltype(&wuji_dev_disconnect) disconnect;
   decltype(&wuji_dev_release) release;
