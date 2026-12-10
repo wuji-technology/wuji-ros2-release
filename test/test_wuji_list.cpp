@@ -20,6 +20,7 @@
 
 #include <gtest/gtest.h>
 
+#include <cstdint>
 #include <cstddef>
 #include <cstring>
 #include <memory>
@@ -43,6 +44,7 @@ class FakeScanApi {
     WujiDeviceType device_id{WUJI_DEVICE_TYPE_WUJI_HAND_2};
     WujiTransportType transport{WUJI_TRANSPORT_TYPE_UDP};
     std::string address;
+    std::uint8_t handedness{WUJI_HANDEDNESS_LEFT};
   };
 
   FakeScanApi() {
@@ -93,7 +95,7 @@ class FakeScanApi {
  private:
   static FakeScanApi* instance_;
 
-  static WujiStatus scan(WujiDiscovered** out, std::size_t* out_count) {
+  static WujiStatus scan(const std::uint8_t*, WujiDiscoveredDevice** out, std::size_t* out_count) {
     ++instance_->scan_calls;
     if (instance_->null_result) {
       *out = nullptr;
@@ -110,10 +112,10 @@ class FakeScanApi {
     }
 
     const std::size_t size = instance_->devices.size();
-    auto result = std::make_unique<WujiDiscovered[]>(size == 0 ? 1 : size);
+    auto result = std::make_unique<WujiDiscoveredDevice[]>(size == 0 ? 1 : size);
     for (std::size_t index = 0; index < size; ++index) {
       const Device& source = instance_->devices[index];
-      WujiDiscovered& destination = result[index];
+      WujiDiscoveredDevice& destination = result[index];
       std::memset(&destination, 0, sizeof(destination));
       std::strncpy(destination.model, source.model.c_str(), sizeof(destination.model) - 1);
       std::strncpy(destination.serial_number, source.serial_number.c_str(),
@@ -121,6 +123,7 @@ class FakeScanApi {
       std::strncpy(destination.address, source.address.c_str(), sizeof(destination.address) - 1);
       destination.device_id = source.device_id;
       destination.transport = source.transport;
+      destination.handedness = source.handedness;
     }
     if (size > 0 && instance_->malformed_model) {
       std::memset(result[0].model, 'M', sizeof(result[0].model));
@@ -136,7 +139,7 @@ class FakeScanApi {
     return instance_->status;
   }
 
-  static void discovered_free(WujiDiscovered* result, std::size_t count) {
+  static void discovered_free(WujiDiscoveredDevice* result, std::size_t count) {
     ++instance_->free_calls;
     instance_->freed_count = count;
     instance_->error = "result freed";
@@ -179,11 +182,11 @@ TEST(WujiList, PrintsMultipleDevicesInStableOrder) {
   EXPECT_EQ(
       "device_type: WujiGlove\n"
       "serial_number: GLOVE-1\n"
-      "hand_side: unknown\n"
+      "hand_side: left\n"
       "endpoint: 192.0.2.10\n\n"
       "device_type: WujiHand2\n"
       "serial_number: HAND-2\n"
-      "hand_side: unknown\n"
+      "hand_side: left\n"
       "endpoint: 192.0.2.20\n",
       output.str());
   EXPECT_TRUE(errors.str().empty());
@@ -191,33 +194,46 @@ TEST(WujiList, PrintsMultipleDevicesInStableOrder) {
   EXPECT_EQ(1U, fake.free_calls);
 }
 
-TEST(WujiList, DerivesHandSideFromSupportedDeviceSerialMarker) {
-  struct Case {
-    WujiDeviceType type;
-    std::string model;
-    std::string serial_number;
-    std::string expected_side;
-  };
-  const std::vector<Case> cases{
-      {WUJI_DEVICE_TYPE_WUJI_HAND_2, "WujiHand2", "WH2J000000000001", "left"},
-      {WUJI_DEVICE_TYPE_WUJI_HAND_2, "WujiHand2", "WH2K000000000001", "right"},
-      {WUJI_DEVICE_TYPE_WUJI_GLOVE, "WujiGlove", "WGLJ000000000001", "left"},
-      {WUJI_DEVICE_TYPE_WUJI_GLOVE, "WujiGlove", "WGLK000000000001", "right"},
-  };
+TEST(WujiList, ReportsScannedHandSideRegardlessOfSerialMarker) {
+  FakeScanApi fake;
+  auto device = FakeScanApi::device("WujiGlove", "WGLJ000000000001", "udp/192.0.2.1");
+  device.device_id = WUJI_DEVICE_TYPE_WUJI_GLOVE;
+  device.handedness = WUJI_HANDEDNESS_RIGHT;
+  fake.devices = {device};
+  std::ostringstream output;
+  std::ostringstream errors;
 
-  for (const auto& test_case : cases) {
-    FakeScanApi fake;
-    auto device = FakeScanApi::device(test_case.model, test_case.serial_number, "udp/192.0.2.1");
-    device.device_id = test_case.type;
-    fake.devices = {device};
-    std::ostringstream output;
-    std::ostringstream errors;
+  EXPECT_EQ(EXIT_SUCCESS, run_wuji_list({}, fake.api(), output, errors));
+  EXPECT_NE(std::string::npos, output.str().find("hand_side: right"));
+  EXPECT_TRUE(errors.str().empty());
+}
 
-    EXPECT_EQ(EXIT_SUCCESS, run_wuji_list({}, fake.api(), output, errors));
-    EXPECT_NE(std::string::npos, output.str().find("hand_side: " + test_case.expected_side))
-        << test_case.serial_number;
-    EXPECT_TRUE(errors.str().empty());
-  }
+TEST(WujiList, AsksForGloveFirmwareUpgradeWhenHandSideIsUnknown) {
+  FakeScanApi fake;
+  auto device = FakeScanApi::device("WujiGlove", "WGL0000000000001", "udp/192.0.2.1");
+  device.device_id = WUJI_DEVICE_TYPE_WUJI_GLOVE;
+  device.handedness = WUJI_HANDEDNESS_UNKNOWN;
+  fake.devices = {device};
+  std::ostringstream output;
+  std::ostringstream errors;
+
+  EXPECT_EQ(EXIT_SUCCESS, run_wuji_list({}, fake.api(), output, errors));
+  EXPECT_NE(std::string::npos, output.str().find("hand_side: unknown"));
+  EXPECT_NE(std::string::npos, errors.str().find("WGL0000000000001"));
+  EXPECT_NE(std::string::npos, errors.str().find("upgrade its firmware"));
+}
+
+TEST(WujiList, ListsUnknownHand2SideWithoutFirmwareHint) {
+  FakeScanApi fake;
+  auto device = FakeScanApi::device("WujiHand2", "WH20000000000001", "udp/192.0.2.1");
+  device.handedness = WUJI_HANDEDNESS_UNKNOWN;
+  fake.devices = {device};
+  std::ostringstream output;
+  std::ostringstream errors;
+
+  EXPECT_EQ(EXIT_SUCCESS, run_wuji_list({}, fake.api(), output, errors));
+  EXPECT_NE(std::string::npos, output.str().find("hand_side: unknown"));
+  EXPECT_TRUE(errors.str().empty());
 }
 
 TEST(WujiList, CopiesLastErrorBeforeFreeOnScanFailure) {
