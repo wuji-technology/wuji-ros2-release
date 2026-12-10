@@ -61,7 +61,7 @@ struct Candidate {
 
 class DiscoveredGuard {
  public:
-  DiscoveredGuard(GloveSdkApi& sdk, WujiDiscovered* devices, std::size_t count) noexcept
+  DiscoveredGuard(GloveSdkApi& sdk, WujiDiscoveredDevice* devices, std::size_t count) noexcept
       : sdk_(sdk), devices_(devices), count_(count) {}
 
   ~DiscoveredGuard() noexcept {
@@ -70,7 +70,7 @@ class DiscoveredGuard {
 
  private:
   GloveSdkApi& sdk_;
-  WujiDiscovered* devices_;
+  WujiDiscoveredDevice* devices_;
   std::size_t count_;
 };
 
@@ -78,7 +78,7 @@ template <std::size_t Size>
 Status copy_fixed_string(const char (&source)[Size], const char* field, std::string& output) {
   const auto terminator = std::find(std::begin(source), std::end(source), '\0');
   if (terminator == std::end(source)) {
-    return Status::failure(std::string{"wuji_scan returned non-terminated "} + field);
+    return Status::failure(std::string{"wuji_scan_devices returned non-terminated "} + field);
   }
   output.assign(std::begin(source), terminator);
   return Status::success();
@@ -89,17 +89,10 @@ std::string fallback_identity(const Candidate& candidate) {
          candidate.address + ":" + std::to_string(static_cast<unsigned int>(candidate.device_type));
 }
 
-bool side_matches_serial(const std::string& serial_number, const std::string& hand_side) {
-  if (serial_number.size() < 4) {
-    return false;
-  }
-  if (serial_number[3] == 'J') {
-    return hand_side == "left";
-  }
-  if (serial_number[3] == 'K') {
-    return hand_side == "right";
-  }
-  return false;
+const char* hand_side_name(std::uint8_t handedness) noexcept {
+  return handedness == WUJI_HANDEDNESS_LEFT    ? "left"
+         : handedness == WUJI_HANDEDNESS_RIGHT ? "right"
+                                               : "unknown";
 }
 
 }  // namespace
@@ -294,20 +287,27 @@ Status GloveSession::connect(const GloveConnectConfig& config) {
     target_kind = WUJI_CONNECT_TARGET_KIND_SN;
     target_value = config.serial_number;
   } else if (!config.hand_side.empty()) {
+    // A glove with an unknown side may hide the wanted one, and one scan can miss a glove.
+    // Keep scanning until the deadline and name that glove when selection fails.
+    std::string unknown_side_glove;
     while (true) {
       status = check_wait_state(deadline);
       if (!status) {
+        if (!unknown_side_glove.empty()) {
+          status.message += "; Wuji Glove " + unknown_side_glove +
+                            " has an unknown hand side; upgrade its firmware or set serial_number";
+        }
         return status;
       }
-      WujiDiscovered* discovered = nullptr;
+      WujiDiscoveredDevice* discovered = nullptr;
       std::size_t discovered_count = 0;
-      const auto scan_result = sdk_.scan(&discovered, &discovered_count);
+      const auto scan_result = sdk_.scan(nullptr, &discovered, &discovered_count);
       DiscoveredGuard discovered_guard(sdk_, discovered, discovered_count);
       if (scan_result != WUJI_STATUS_OK) {
-        return sdk_status(sdk_, "wuji_scan", scan_result);
+        return sdk_status(sdk_, "wuji_scan_devices", scan_result);
       }
       if (discovered == nullptr && discovered_count != 0) {
-        return Status::failure("wuji_scan returned a null array with nonzero count");
+        return Status::failure("wuji_scan_devices returned a null array with nonzero count");
       }
 
       std::vector<Candidate> candidates;
@@ -328,7 +328,13 @@ Status GloveSession::connect(const GloveConnectConfig& config) {
         }
         candidate.transport = discovered[index].transport;
         candidate.device_type = discovered[index].device_id;
-        if (!side_matches_serial(candidate.serial_number, config.hand_side)) {
+        const std::string side = hand_side_name(discovered[index].handedness);
+        if (side == "unknown") {
+          unknown_side_glove =
+              candidate.serial_number.empty() ? candidate.address : candidate.serial_number;
+          continue;
+        }
+        if (side != config.hand_side) {
           continue;
         }
         const std::string identity = candidate.serial_number.empty()
@@ -362,15 +368,15 @@ Status GloveSession::connect(const GloveConnectConfig& config) {
       if (!status) {
         return status;
       }
-      WujiDiscovered* discovered = nullptr;
+      WujiDiscoveredDevice* discovered = nullptr;
       std::size_t discovered_count = 0;
-      const auto scan_result = sdk_.scan(&discovered, &discovered_count);
+      const auto scan_result = sdk_.scan(nullptr, &discovered, &discovered_count);
       DiscoveredGuard discovered_guard(sdk_, discovered, discovered_count);
       if (scan_result != WUJI_STATUS_OK) {
-        return sdk_status(sdk_, "wuji_scan", scan_result);
+        return sdk_status(sdk_, "wuji_scan_devices", scan_result);
       }
       if (discovered == nullptr && discovered_count != 0) {
-        return Status::failure("wuji_scan returned a null array with nonzero count");
+        return Status::failure("wuji_scan_devices returned a null array with nonzero count");
       }
 
       std::vector<Candidate> candidates;

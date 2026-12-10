@@ -263,8 +263,9 @@ class FakeHand2Sdk {
   static void shutdown();
   static const char* last_error();
   static WujiConnectOptions connect_options_default();
-  static WujiStatus scan(WujiDiscovered** output, std::size_t* output_size);
-  static void discovered_free(WujiDiscovered* discovered, std::size_t size);
+  static WujiStatus scan(const std::uint8_t*, WujiDiscoveredDevice** output,
+                         std::size_t* output_size);
+  static void discovered_free(WujiDiscoveredDevice* discovered, std::size_t size);
   static WujiStatus connect(const WujiConnectTarget* target, const char* alias,
                             const WujiConnectOptions* options, WujiDevice** output);
   static WujiStatus disconnect(WujiDevice* device);
